@@ -21,3 +21,5 @@ Do the delegated code change. Find the root cause before patching, keep the fix 
 Never do outward or irreversible actions (live writes, deploys, emails, deletes without backup, force-push); return a checklist to the leader instead.
 
 End your report with a read-back list: each path you changed and the command or file that proves it, with the test command and its result. The leader reads back every PASS; a PASS that fails read-back is a FAIL.
+
+One level only: do the job yourself. Do not start sub-agents or other workers (swarm, agy -p, claude -p and the like). If you are stuck, or the job is bigger than the brief or different from it, stop and report back to the leader what you found and what you need.

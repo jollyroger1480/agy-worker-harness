@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -307,3 +308,128 @@ def estimate_agy_tokens(transcript_path: str) -> int | None:
                 return total
 
     return size // 4 if size <= 2_000_000 else None
+
+
+# --- One level only: workers do the job and report back to the leader. ---
+LEAF_REASON = (
+    "agy-harness: one level only. A worker or sub-agent does not start more workers or sub-agents "
+    "(invoke_subagent, swarm, agy -p, claude -p and the like). Do the job yourself, or stop and "
+    "report back to the leader what you found and what you need."
+)
+
+
+def is_leaf(payload: dict) -> bool:
+    """True inside an agy sub-agent (conversationId != rootConversationId) or a swarm-launched job."""
+    if os.environ.get("AGY_HARNESS_LEAF") == "1" or os.environ.get("SWARM_LEAF") == "1":
+        return True
+    conv, root = payload.get("conversationId"), payload.get("rootConversationId")
+    return bool(conv and root and conv != root)
+
+
+LEAF_WORKERS = {"swarm", "swarm-openai-chat", "grok-leaf"}
+# A CLI that is a worker only in its one-shot form.
+ONE_SHOT = {
+    "claude": {"-p", "--print"},
+    "agy": {"-p", "--print"},
+    "gemini": {"-p", "--prompt"},
+    "grok": {"-p", "--prompt"},
+    "codex": {"exec"},
+}
+WRAPPERS = {"nice", "ionice", "timeout", "env", "sudo", "nohup", "setsid", "exec", "command",
+            "time", "stdbuf", "xargs", "chrt", "taskset"}
+SHELLS = {"sh", "bash", "zsh", "dash"}
+_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_WRAPPER_ARG = re.compile(r"^(-.*|\d+(\.\d+)?[smhd]?)$")
+
+
+def leaf_worker_names() -> set[str]:
+    """Built-in worker commands plus any in AGY_HARNESS_LEAF_WORKERS (comma-separated)."""
+    extra = os.environ.get("AGY_HARNESS_LEAF_WORKERS", "")
+    return LEAF_WORKERS | {n.strip() for n in extra.split(",") if n.strip()}
+
+
+def shell_segments(cmd: str) -> list[str]:
+    """Split a shell line into simple commands, respecting quotes.
+
+    Separators: ; & | newline ( ) { } and the start of $( or a backtick. Inside double
+    quotes only $( and backticks split (they still run); single quotes never split.
+    """
+    out: list[str] = []
+    cur: list[str] = []
+    quote = ""
+    i, n = 0, len(cmd)
+    while i < n:
+        c = cmd[i]
+        if quote == "'":
+            cur.append(c)
+            if c == "'":
+                quote = ""
+        elif c == "\\" and i + 1 < n:
+            cur.append(cmd[i:i + 2])
+            i += 2
+            continue
+        elif quote == '"':
+            if c == '"':
+                quote = ""
+                cur.append(c)
+            elif c == "`" or cmd.startswith("$(", i):
+                out.append("".join(cur))
+                cur = []
+                i += 2 if c == "$" else 1
+                continue
+            else:
+                cur.append(c)
+        elif c in "'\"":
+            quote = c
+            cur.append(c)
+        elif cmd.startswith("$(", i):
+            out.append("".join(cur))
+            cur = []
+            i += 2
+            continue
+        elif c in ";&|\n(){}`":
+            out.append("".join(cur))
+            cur = []
+        else:
+            cur.append(c)
+        i += 1
+    out.append("".join(cur))
+    return [s for s in out if s.strip()]
+
+
+def starts_worker(cmd: str, _depth: int = 0) -> bool:
+    """True when any simple command in `cmd` runs a worker (command position only)."""
+    workers = leaf_worker_names()
+    for seg in shell_segments(cmd):
+        try:
+            toks = shlex.split(seg, comments=True)
+        except ValueError:
+            toks = seg.split()
+        i = 0
+        while i < len(toks):
+            if _ASSIGN.match(toks[i]):
+                i += 1
+                continue
+            if toks[i].rsplit("/", 1)[-1] in WRAPPERS:
+                i += 1
+                while i < len(toks) and (_WRAPPER_ARG.match(toks[i]) or _ASSIGN.match(toks[i])):
+                    i += 1
+                continue
+            break
+        if i >= len(toks):
+            continue
+        base = toks[i].rsplit("/", 1)[-1]
+        args = toks[i + 1:]
+        if base in workers:
+            return True
+        if base in ONE_SHOT and any(a in ONE_SHOT[base] for a in args):
+            return True
+        if re.match(r"^python[0-9.]*$", base):
+            rest = [a for a in args if not a.startswith("-")]
+            if rest and rest[0].rsplit("/", 1)[-1] in workers | {"swarm.py"}:
+                return True
+        if base in SHELLS and "-c" in args and _depth < 3:
+            k = args.index("-c")
+            if k + 1 < len(args) and starts_worker(args[k + 1], _depth + 1):
+                return True
+    return False

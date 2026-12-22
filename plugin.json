@@ -1,7 +1,7 @@
 {
   "name": "agy-harness",
   "displayName": "AGY Worker Harness",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Tier routing for Google Antigravity: a Carbon leader, agy sub-agent tiers by job type, read-only reviewers, and an optional free-worker lane through swarm.",
   "author": "jollyroger1480",
   "suggestedPrompts": [

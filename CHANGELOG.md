@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 (2026-12-21): one level of delegation, Helium Low lookups, model check
+
+- **One level only.** Workers and sub-agents do their one job and report back to the leader; they never start more workers or sub-agents. If they are stuck or the job is bigger than the brief, they stop and say what they found and what they need. Inside an agy sub-agent (`conversationId` differs from `rootConversationId`) or a swarm job (`AGY_HARNESS_LEAF=1` or `SWARM_LEAF=1`), `guard_subagent.py` denies `invoke_subagent` and `guard_shell.py` denies commands that start a worker (`swarm`, `agy -p`, `claude -p` and similar). Text that only mentions them is allowed. Extra names go in `AGY_HARNESS_LEAF_WORKERS`.
+- **Agent files, rules and skill** state the rule.
+- **swarm marks its workers.** Each worker gets `SWARM_DEPTH=1` and `SWARM_LEAF=1` (plus `AGY_HARNESS_LEAF=1` for `agy`), and `swarm` exits with code 3 when it is started inside a swarm job.
+- **Lookup on Helium Low.** The lookup role's exact id is `gemini-helium-low` (Gemini Helium Low); its sub-agent tier stays `flash_lite`.
+- **New: `bin/agy-check-models`.** Compares the exact ids in `routing.json` with `agy models` and reports stale ids and unused model families; it never edits anything. Families you skip on purpose go in `models_known_unused`.
+- **Tests.** New `tests/test_leaf.py` and `tests/test_check_models.py`; the swarm tests cover the depth refusal and the worker marks; `run_all.sh` checks that the installed swarm refuses inside a job.
+
 ## 1.1.0 (2026-12-21): first public release
 
 - Carbon leader with agy subagent tiers by job type: architect, code and security reviewers (read-only, every finding checked against the file), exec, fast coder, read and lookup. The hook pins `TypeName` and a tier alias agy accepts, and maps display names to tiers.

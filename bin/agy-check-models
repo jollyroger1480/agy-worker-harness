@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""agy-check-models: compare the exact model ids in hooks/routing.json with `agy models`.
+
+Notify-only: it never edits anything. Prints STALE for ids agy no longer lists and NEW for
+model families agy lists that routing.json never uses. Families listed in routing.json
+`models_known_unused` are not reported. Exit 0 = all current, 1 = something to look at,
+2 = agy unavailable.
+
+Tier aliases (pro, flash, flash_lite) are mapped by Google and never go stale; only the exact
+ids used for `agy -p --model` calls and native /swarm board members can.
+Set AGY_HARNESS_CONFIG to check another routing file.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def routing_path() -> Path:
+    override = os.environ.get("AGY_HARNESS_CONFIG")
+    if override:
+        return Path(override)
+    return Path(__file__).resolve().parent.parent / "hooks" / "routing.json"
+
+
+def routing_ids(data) -> set[str]:
+    out: set[str] = set()
+    if isinstance(data, dict):
+        for k, v in data.items():
+            if k == "model_id" and isinstance(v, str) and v:
+                out.add(v)
+            else:
+                out |= routing_ids(v)
+    elif isinstance(data, list):
+        for v in data:
+            out |= routing_ids(v)
+    return out
+
+
+def listed_ids(text: str) -> set[str]:
+    return {m.group(1) for m in re.finditer(r"^(gemini-[a-z0-9.-]+)\s", text, re.M)}
+
+
+def family(mid: str) -> str:
+    return re.sub(r"-(low|medium|high|xhigh)$", "", mid)
+
+
+def compare(used: set[str], listed: set[str]) -> tuple[list[str], list[str]]:
+    stale = sorted(used - listed)
+    used_fam = {family(m) for m in used}
+    new = sorted({family(m) for m in listed} - used_fam)
+    return stale, new
+
+
+def main() -> int:
+    try:
+        out = subprocess.run(["agy", "models"], capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        print("agy-check-models: agy unavailable")
+        return 2
+    listed = listed_ids(out)
+    if not listed:
+        print("agy-check-models: agy listed no models (offline or logged out)")
+        return 2
+    routing = json.loads(routing_path().read_text(encoding="utf-8"))
+    stale, new = compare(routing_ids(routing), listed)
+    known = set(routing.get("models_known_unused") or [])  # seen and left out on purpose
+    new = [f for f in new if f not in known]
+    for m in stale:
+        print(f"STALE {m}: in routing.json, no longer offered by agy")
+    for f in new:
+        print(f"NEW {f}: offered by agy, not used in routing.json")
+    if not stale and not new:
+        print("agy-check-models: routing.json ids are current")
+    return 1 if stale or new else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -15,11 +15,13 @@ description: "Which worker gets a job in Antigravity: Carbon leader, agy subagen
 | Multi-file code, debugging, fixes with tests | `agy-exec` (pro; Neon Medium) | Gemini pool |
 | Single-file / mechanical edits | `agy-fast-coder` (flash; Hydrogen Medium) | Gemini pool |
 | Read a doc/log/code and report | `agy-read` (flash; Hydrogen Low) | Gemini pool |
-| Status, grep, where-is | `agy-lookup` (flash_lite) | Gemini pool |
+| Status, grep, where-is | `agy-lookup` (flash_lite; Helium Low, cheapest) | Gemini pool |
 
 The `invoke_subagent` hook pins `TypeName` and `Model` (only `inherit|flash|pro|flash_lite` are accepted). Put `AGY-REASON: <why>` in the Prompt to override. Exact model ids and efforts per role are in `hooks/routing.json`.
 
 Big jobs: split into independent pieces, send the leaf pieces to `swarm --batch` and the judgment pieces to agy subagents, then have `agy-code-reviewer` check the merged result before you call it done.
+
+One level only: only the leader delegates. Sub-agents and swarm workers do their one job and report back; the hooks deny them `invoke_subagent` and worker commands (`swarm`, `agy -p`, `claude -p`).
 
 Shell guard (`guard_shell.py`) refuses self-matching `pgrep -f` waits, swarm calls that would run the agy worker first (your own pool; `swarm.block_self` in routing.json), and anything in your `shell_deny` list.
 

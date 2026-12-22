@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PYTHONDONTWRITEBYTECODE=1
 
 echo "[1/5] Syntax check Python files..."
-for f in "$ROOT"/hooks/*.py "$ROOT"/tests/*.py "$ROOT"/swarm/swarm.py "$ROOT"/swarm/swarm-openai-chat; do
+for f in "$ROOT"/hooks/*.py "$ROOT"/tests/*.py "$ROOT"/swarm/swarm.py "$ROOT"/swarm/swarm-openai-chat "$ROOT"/bin/agy-check-models; do
   python3 -I -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f"
 done
 
@@ -20,8 +20,10 @@ for rel in ("plugin.json", "hooks.json", "hooks/routing.json", "swarm/swarm.json
 bash -n "$ROOT/install.sh"
 bash -n "$ROOT/tests/run_all.sh"
 
-echo "[3/5] Router and hook tests..."
+echo "[3/5] Router, hook, one-level and model-check tests..."
 python3 -m unittest discover -s "$ROOT/tests" -p "test_agy_harness.py"
+python3 -m unittest discover -s "$ROOT/tests" -p "test_leaf.py"
+python3 -m unittest discover -s "$ROOT/tests" -p "test_check_models.py"
 
 echo "[4/5] Swarm tests..."
 TMP_HOME="$(mktemp -d)"
@@ -43,6 +45,8 @@ test "$(readlink -f "$B/swarm-openai-chat")" = "$ROOT/swarm/swarm-openai-chat"
 test -f "$XDG_CONFIG_HOME/swarm/swarm.json"
 ls "$XDG_STATE_HOME"/agy-harness/backups/*-install/agy-harness/plugin.json >/dev/null   # old copy parked, not deleted
 SWARM_CACHE="$TMP_HOME/swarm-cache" "$B/swarm" --dry-run -k ideas "hello" >/dev/null || true   # runs from the link
+rc=0; SWARM_DEPTH=1 SWARM_CACHE="$TMP_HOME/swarm-cache" "$B/swarm" --dry-run -k ideas "hello" >/dev/null 2>&1 || rc=$?
+test "$rc" -eq 3                                                              # refuses inside a swarm job
 echo '{"workers":{},"lanes":{"ideas":[]}}' > "$XDG_CONFIG_HOME/swarm/swarm.json"
 "$ROOT/install.sh" >/dev/null                                                 # idempotent
 test "$(readlink -f "$P")" = "$ROOT"

@@ -31,14 +31,14 @@ All Gemini models (Carbon, Neon, Helium, Hydrogen) share one weekly pool with th
 | Multi-file code, debugging, fixes with tests | `agy-exec` | `pro` | Neon Medium (`gemini-4-neon-medium`, medium) |
 | Single-file / mechanical edits | `agy-fast-coder` | `flash` | Hydrogen Medium (`gemini-4-hydrogen-medium`, medium) |
 | Read a doc/log/code and report | `agy-read` | `flash` | Hydrogen Low (`gemini-4-hydrogen-low`, low) |
-| Status, grep, where-is | `agy-lookup` | `flash_lite` | lightest tier (low) |
+| Status, grep, where-is | `agy-lookup` | `flash_lite` | Helium Low (`gemini-helium-low`, low), the cheapest tier |
 
 - Vague spawns go to `agy-read`. Hard thinking (debug, root cause, investigate, race, deadlock) never lands on read/lookup.
 - A read/lookup job asking for `pro` is refused unless the Prompt has `AGY-REASON: <why>`.
 
 ## 3. Native `/swarm` board
 
-When the user asks for an agy swarm board, give each member the model for its role from the table above with `swarm{action:"add", name, brief, model}` (Hydrogen Low for readers, Neon Medium for coders, Neon High for the verifier; `swarm{action:"models"}` shows the exact names it takes). Hand repo-sized leaf jobs to the `swarm` command instead of adding a member when the free lane can do them.
+When the user asks for an agy swarm board, give each member the model for its role from the table above with `swarm{action:"add", name, brief, model}` (Helium Low for lookups, Hydrogen Low for readers, Neon Medium for coders, Neon High for the verifier; `swarm{action:"models"}` shows the exact names it takes). Hand repo-sized leaf jobs to the `swarm` command instead of adding a member when the free lane can do them.
 
 ## 4. Context
 
@@ -47,3 +47,7 @@ agy compacts by itself (`AGY_CLI_AUTO_COMPACT_OVERRIDE=250K`). Never ask the use
 ## Hard rules
 
 Never send keys, `.env` values, customer data or private documents to a free worker.
+
+## One level only
+
+Workers and sub-agents do their one job and report back to the leader. They never start more workers or sub-agents (`invoke_subagent`, `swarm`, `agy -p`, `claude -p` and the like); the hooks deny it inside a sub-agent and in swarm-launched agy jobs (`AGY_HARNESS_LEAF=1`). Stuck, or the job is bigger than the brief: stop and report what you found and what you need. Only the leader delegates.

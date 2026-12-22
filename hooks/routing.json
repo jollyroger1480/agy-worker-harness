@@ -1,6 +1,6 @@
 {
   "name": "agy-harness",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Tier routing for Google Antigravity (agy). Leader = Gemini Carbon (High). Same lead-and-workers idea as claude-code-worker-harness.",
   "reason_token": "AGY-REASON:",
   "subagent_model_values": [
@@ -105,8 +105,8 @@
         "quick-worker"
       ],
       "agent_tier": "flash_lite",
-      "model": "flash_lite tier (lightest)",
-      "model_id": "gemini-4-hydrogen-low",
+      "model": "Gemini Helium (Low)",
+      "model_id": "gemini-helium-low",
       "effort": "low",
       "notes": "Status, grep, find, where-is. model_id is the exact pin for agy -p calls; subagents use the flash_lite tier."
     },
@@ -140,5 +140,9 @@
   "context_delegate_tokens": 150000,
   "context_warn_tokens": 200000,
   "context_limit_tokens": 250000,
-  "auto_compact_env": "AGY_CLI_AUTO_COMPACT_OVERRIDE=250K"
+  "auto_compact_env": "AGY_CLI_AUTO_COMPACT_OVERRIDE=250K",
+  "models_known_unused": [
+    "gemini-pro-orchestrator",
+    "gemini-pro-orchestrator-neon"
+  ]
 }

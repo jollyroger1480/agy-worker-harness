@@ -2,6 +2,9 @@
 """Antigravity PreToolUse hook for `run_command`.
 
 Guards against:
+  0. A worker starting more workers (one level only): inside an agy sub-agent
+     (conversationId != rootConversationId) or a swarm job (AGY_HARNESS_LEAF=1 or
+     SWARM_LEAF=1), a command that runs a worker CLI in command position is denied.
   1. Self-matching `until/while ... pgrep -f` / `pkill -f` wait loops that hang forever.
   2. `swarm` calls that would land on the `agy` worker first: that worker spends the same
      Gemini pool as the Carbon leader, so a "free" job would eat the leader's quota. On by
@@ -32,7 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from router_lib import load_routing
+from router_lib import LEAF_REASON, is_leaf, load_routing, starts_worker
 
 SELF_WAIT_RE = re.compile(
     r"\b(?:until|while)\b[^;\n]*?\b(?:pgrep|pkill)\s+(?:-[A-Za-z]+\s+)*-[A-Za-z]*f[A-Za-z]*\s+"
@@ -143,6 +146,11 @@ def main() -> int:
 
     cmd = str((tool_call.get("args") or {}).get("CommandLine") or "")
     if not cmd.strip():
+        return 0
+
+    # 0. One level only: inside a sub-agent or a swarm job, no new workers.
+    if is_leaf(payload) and starts_worker(cmd):
+        deny(LEAF_REASON)
         return 0
 
     # 1. Self-matching pgrep/pkill -f wait loops.

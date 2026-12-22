@@ -19,3 +19,5 @@ Compare at least two options with their trade-offs and blast radius. Return to t
 2. Options and trade-offs (short table)
 3. Top 3 failure modes and how to avoid them
 4. Blueprint: exact file paths and contracts for agy-exec or the free lane to build
+
+One level only: do the job yourself. Do not start sub-agents or other workers (swarm, agy -p, claude -p and the like). If you are stuck, or the job is bigger than the brief or different from it, stop and report back to the leader what you found and what you need.

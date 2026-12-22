@@ -7,6 +7,7 @@ Code/security reviews go to the read-only agy-code-reviewer / agy-security-revie
 Self-contained chores are refused here and pointed at the free lane (`swarm`, or inline).
 A read/lookup job that asks for an expensive model needs `AGY-REASON:`.
 Same rules as guard_agent_model.py in claude-code-worker-harness.
+One level only: a call from inside a sub-agent or a swarm job is denied; only the leader delegates.
 
 Strict Antigravity PreToolUse output schema (protojson camelCase):
   {"decision": "allow"|"deny", "reason": "...", "overwrite": {...}}
@@ -21,6 +22,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from router_lib import (
+    LEAF_REASON,
+    is_leaf,
     canonical_worker_type,
     classify,
     has_reason,
@@ -54,6 +57,11 @@ def main() -> int:
     payload = json.loads(raw)
     tool_call = payload.get("toolCall") or {}
     if tool_call.get("name") not in TARGET_TOOLS:
+        return 0
+
+    # One level only: a sub-agent or a swarm-launched agy does not start sub-agents.
+    if is_leaf(payload):
+        emit("deny", LEAF_REASON)
         return 0
 
     args = dict(tool_call.get("args") or {})

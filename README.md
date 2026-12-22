@@ -26,10 +26,10 @@ Every `invoke_subagent` call goes through one PreToolUse hook, `hooks/guard_suba
 | Code | `agy-exec` | `pro` | `gemini-4-neon-medium`, medium | edit |
 | Fast code | `agy-fast-coder` | `flash` | `gemini-4-hydrogen-medium`, medium | edit |
 | Read | `agy-read` | `flash` | `gemini-4-hydrogen-low`, low | read-only |
-| Lookup | `agy-lookup` | `flash_lite` | lightest tier, low | read-only |
+| Lookup | `agy-lookup` | `flash_lite` | `gemini-helium-low`, low | read-only |
 | Free lane | `swarm` (outside agy) | - | whatever you configure | per worker |
 
-agy's `invoke_subagent` and agent frontmatter only take the tier aliases `inherit | flash | pro | flash_lite` (agy refuses anything else), and the server decides which Gemini model a tier runs. The exact ids and efforts in `hooks/routing.json` are for `agy -p --model <id>` calls and for members of agy's native `/swarm` board. The ids are the ones `agy models` showed when this was built; check yours. All Gemini models share one weekly pool with the leader (`agy usage`), so bounded jobs go to the free lane first.
+agy's `invoke_subagent` and agent frontmatter only take the tier aliases `inherit | flash | pro | flash_lite` (agy refuses anything else), and the server decides which Gemini model a tier runs. The exact ids and efforts in `hooks/routing.json` are for `agy -p --model <id>` calls and for members of agy's native `/swarm` board. Sub-agents never need them: Google maps each tier alias to a current model. The ids are the ones `agy models` showed when this was built; check yours with `agy models`, or run `bin/agy-check-models`, which compares the ids in `routing.json` with `agy models` and prints `STALE` for ids agy no longer offers and `NEW` for model families `routing.json` does not use (it only reports; families you skip on purpose go in `models_known_unused`). All Gemini models share one weekly pool with the leader (`agy usage`), so bounded jobs go to the free lane first.
 
 Rules the guard applies:
 
@@ -80,11 +80,21 @@ A swarm job that lands on the `agy` worker spends the same Gemini pool as the Ca
 
 If you run swarm from Claude Code or a plain shell, agy is just another worker and nothing is blocked.
 
+## One level only
+
+Only the leader delegates. A worker does its one job and reports back; it does not start more workers or sub-agents. If it gets stuck, or the job turns out bigger than the brief, it stops and tells the leader what it found and what it needs. Chains of workers hiring workers burn the shared pool and lose track of the goal.
+
+- **Who is a worker.** agy gives a sub-agent's hook calls a `conversationId` that differs from `rootConversationId`; the leader's calls have them equal. A job that `swarm` started has `SWARM_LEAF=1` (and `AGY_HARNESS_LEAF=1` for an agy worker) in its environment.
+- **What is denied.** For a worker, `guard_subagent.py` denies every `invoke_subagent`, and `guard_shell.py` denies a command that starts a worker: `swarm`, `grok-leaf`, `swarm-openai-chat`, `agy -p`, `claude -p`, `gemini -p`, `grok -p`, `codex exec`. A command that only mentions them (`grep swarm`, `echo "agy -p"`) is allowed. Add your own dispatcher names, comma-separated, in `AGY_HARNESS_LEAF_WORKERS`.
+- **swarm.** Every worker swarm starts gets `SWARM_DEPTH=1`, and `swarm` exits with code 3 inside a swarm job.
+- Every agent file and `rules/AGENTS.md` state the rule, so the model knows to report back rather than hit the guard.
+
 ## Other pieces
 
 - `hooks/guard_shell.py` (PreToolUse `run_command`) also refuses self-matching `pgrep -f` wait loops (they find their own shell and never end) and anything in your own `shell_deny` list in `routing.json`: entries of `{"pattern": regex, "reason": text, "override": "SOME_VAR=1"}`. The list is empty by default; `_shell_deny_example` shows the shape.
 - `hooks/context_budget.py` (PreInvocation, once per user turn): a private note at 150K (hand long reads to the read and lookup workers or `swarm`) and at 200K (compaction is close; keep open work in the task list). It never asks you to compact and tells agy not to talk about context size. agy compacts by itself; set `AGY_CLI_AUTO_COMPACT_OVERRIDE=250K` in your shell profile so it does so at 250K.
 - `hooks/session_banner.py` (SessionStart): a one-line routing summary from `routing.json`, and whether the free lane is on.
+- `bin/agy-check-models`: a notify-only check that the exact model ids in `routing.json` are still offered by `agy models` (exit 1 when something is stale or new; run it from this folder now and then).
 - `rules/AGENTS.md`: the always-on routing rules agy reads. `skills/agy-harness` and `skills/agy-free-lane`: the same table and the swarm how-to as skills.
 
 ## Requirements
@@ -118,7 +128,7 @@ Then edit the workers in your swarm config, run `swarm --probe`, set `AGY_CLI_AU
 tests/run_all.sh
 ```
 
-It syntax-checks the Python and JSON, runs the router and hook tests (sample hook JSON in, decisions out, with a fake swarm), runs the swarm tests with fake workers and a throwaway local HTTP server (no real model is called), and runs `install.sh` with `--dry-run`, for real, again, with `SWARM=`, with `--no-swarm` and with `--uninstall` against a throwaway HOME. Nothing touches your real config.
+It syntax-checks the Python and JSON, runs the router, hook and one-level tests (sample hook JSON in, decisions out, with a fake swarm) and the model-check tests (a mocked `agy models`), runs the swarm tests with fake workers and a throwaway local HTTP server (no real model is called), and runs `install.sh` with `--dry-run`, for real, again, with `SWARM=`, with `--no-swarm` and with `--uninstall` against a throwaway HOME. Nothing touches your real config.
 
 ## Known issues and honest limits
 
