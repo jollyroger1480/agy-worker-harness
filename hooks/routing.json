@@ -7,7 +7,8 @@
     "inherit",
     "flash",
     "pro",
-    "flash_lite"
+    "flash_lite",
+    "Gemini Carbon (High)"
   ],
   "expensive_markers": [
     "neon",
@@ -33,6 +34,30 @@
       "model_id": "gemini-4-carbon-high",
       "effort": "high",
       "notes": "Leader: plans, judges, integrates, gives the final answer. Set as model in ~/.gemini/antigravity-cli/settings.json."
+    },
+    {
+      "role": "carbon_architect",
+      "subagent_types": [
+        "agy-carbon-architect"
+      ],
+      "agent_tier": "Gemini Carbon (High)",
+      "model": "Gemini Carbon (High)",
+      "model_id": "gemini-4-carbon-high",
+      "effort": "high",
+      "opt_in_reason_required": true,
+      "notes": "Explicit opt-in only (requires AGY-REASON:). Complex system architecture, high-stakes design trade-offs, and deep optimization strategy where Neon XHigh wasn't enough. Read-only; shares leader's weekly Carbon quota."
+    },
+    {
+      "role": "carbon_engineer",
+      "subagent_types": [
+        "agy-carbon-engineer"
+      ],
+      "agent_tier": "Gemini Carbon (High)",
+      "model": "Gemini Carbon (High)",
+      "model_id": "gemini-4-carbon-high",
+      "effort": "high",
+      "opt_in_reason_required": true,
+      "notes": "Explicit opt-in only (requires AGY-REASON:). Complex multi-file engineering, deep root-cause debugging, and difficult optimization patches where Neon Medium/High wasn't enough. Shares leader's weekly Carbon quota."
     },
     {
       "role": "architect",

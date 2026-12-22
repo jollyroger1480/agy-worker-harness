@@ -21,6 +21,8 @@ Every `invoke_subagent` call goes through one PreToolUse hook, `hooks/guard_suba
 | Role | Agent (`agents/*.md`) | `Model` tier | Meant for (id, effort) | Tools |
 |---|---|---|---|---|
 | Leader | main session | - | `gemini-4-carbon-high`, high | all |
+| Carbon architect (opt-in) | `agy-carbon-architect` | `Gemini Carbon (High)` | `gemini-4-carbon-high`, high (requires `AGY-REASON:`) | read-only |
+| Carbon engineer (opt-in) | `agy-carbon-engineer` | `Gemini Carbon (High)` | `gemini-4-carbon-high`, high (requires `AGY-REASON:`) | edit |
 | Architect | `agy-architect` | `pro` | `gemini-4-neon-xhigh`, xhigh | read-only |
 | Review | `agy-code-reviewer`, `agy-security-reviewer` | `pro` | `gemini-4-neon-high`, high | read-only |
 | Code | `agy-exec` | `pro` | `gemini-4-neon-medium`, medium | edit |
@@ -29,7 +31,7 @@ Every `invoke_subagent` call goes through one PreToolUse hook, `hooks/guard_suba
 | Lookup | `agy-lookup` | `flash_lite` | `gemini-helium-low`, low | read-only |
 | Free lane | `swarm` (outside agy) | - | whatever you configure | per worker |
 
-agy's `invoke_subagent` and agent frontmatter only take the tier aliases `inherit | flash | pro | flash_lite` (agy refuses anything else), and the server decides which Gemini model a tier runs. The exact ids and efforts in `hooks/routing.json` are for `agy -p --model <id>` calls and for members of agy's native `/swarm` board. Sub-agents never need them: Google maps each tier alias to a current model. The ids are the ones `agy models` showed when this was built; check yours with `agy models`, or run `bin/agy-check-models`, which compares the ids in `routing.json` with `agy models` and prints `STALE` for ids agy no longer offers and `NEW` for model families `routing.json` does not use (it only reports; families you skip on purpose go in `models_known_unused`). All Gemini models share one weekly pool with the leader (`agy usage`), so bounded jobs go to the free lane first.
+agy's `invoke_subagent` and agent frontmatter normally take the tier aliases `inherit | flash | pro | flash_lite` (plus `"Gemini Carbon (High)"` only for the two opt-in Carbon specialists with `AGY-REASON:`), and the server decides which Gemini model a tier runs. The exact ids and efforts in `hooks/routing.json` are for `agy -p --model <id>` calls and for members of agy's native `/swarm` board. Sub-agents never need them: Google maps each tier alias to a current model. The ids are the ones `agy models` showed when this was built; check yours with `agy models`, or run `bin/agy-check-models`, which compares the ids in `routing.json` with `agy models` and prints `STALE` for ids agy no longer offers and `NEW` for model families `routing.json` does not use (it only reports; families you skip on purpose go in `models_known_unused`). All Gemini models share one weekly pool with the leader (`agy usage`), so bounded jobs go to the free lane first, and `agy-carbon-architect` / `agy-carbon-engineer` are never auto-routed.
 
 Rules the guard applies:
 

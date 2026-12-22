@@ -22,10 +22,12 @@ All Gemini models (Carbon, Neon, Helium, Hydrogen) share one weekly pool with th
 
 ## 2. agy subagents (`invoke_subagent`; the hook pins TypeName and Model)
 
-`Model` only takes `inherit | flash | pro | flash_lite`; the hook maps anything else.
+`Model` takes `inherit | flash | pro | flash_lite` (plus `"Gemini Carbon (High)"` only for the two opt-in Carbon specialists with `AGY-REASON:`); the hook maps anything else.
 
 | Role | TypeName | Model (tier) | Meant for (exact id, effort) |
 |---|---|---|---|
+| Complex architecture / optimization strategy (opt-in, read-only) | `agy-carbon-architect` | `Gemini Carbon (High)` | Carbon High (`gemini-4-carbon-high`, high; requires `AGY-REASON:`) |
+| Complex multi-file engineering / optimization patches (opt-in, where Neon wasn't enough) | `agy-carbon-engineer` | `Gemini Carbon (High)` | Carbon High (`gemini-4-carbon-high`, high; requires `AGY-REASON:`) |
 | Architecture, plan review | `agy-architect` | `pro` | Neon XHigh (`gemini-4-neon-xhigh`, xhigh) |
 | Code / security review (read-only, verifies each finding) | `agy-code-reviewer` / `agy-security-reviewer` | `pro` | Neon High (`gemini-4-neon-high`, high) |
 | Multi-file code, debugging, fixes with tests | `agy-exec` | `pro` | Neon Medium (`gemini-4-neon-medium`, medium) |
@@ -34,6 +36,7 @@ All Gemini models (Carbon, Neon, Helium, Hydrogen) share one weekly pool with th
 | Status, grep, where-is | `agy-lookup` | `flash_lite` | Helium Low (`gemini-helium-low`, low), the cheapest tier |
 
 - Vague spawns go to `agy-read`. Hard thinking (debug, root cause, investigate, race, deadlock) never lands on read/lookup.
+- Opt-in Carbon specialists (`agy-carbon-architect`, `agy-carbon-engineer`) are never auto-routed and require `AGY-REASON: <why>` in `Prompt`; use only for complex architecture or difficult optimization patches.
 - A read/lookup job asking for `pro` is refused unless the Prompt has `AGY-REASON: <why>`.
 
 ## 3. Native `/swarm` board

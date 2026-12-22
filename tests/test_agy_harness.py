@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOOKS = ROOT / "hooks"
 ROUTING = json.loads((HOOKS / "routing.json").read_text(encoding="utf-8"))
 TIERS = {"inherit", "flash", "pro", "flash_lite"}
+SUBAGENT_MODEL_VALUES = TIERS | {"Gemini Carbon (High)"}
 
 sys.path.insert(0, str(HOOKS))
 import router_lib  # noqa: E402
@@ -94,7 +95,7 @@ class TestRoutingTable(unittest.TestCase):
     def test_tiers_are_values_agy_accepts(self):
         for row in ROUTING["agy_workers"]:
             if row.get("agent_tier"):
-                self.assertIn(row["agent_tier"], TIERS, row["role"])
+                self.assertIn(row["agent_tier"], SUBAGENT_MODEL_VALUES, row["role"])
                 self.assertEqual(router_lib.role_model(row["role"], ROUTING), row["agent_tier"])
 
     def test_cheapest_tier_for_lookup_and_strong_for_architect(self):
@@ -128,6 +129,7 @@ class TestRoutingTable(unittest.TestCase):
     def test_normalize_model(self):
         n = lambda m: router_lib.normalize_model(m, ROUTING)  # noqa: E731
         self.assertEqual(n("Gemini Neon (XHigh)"), "pro")
+        self.assertEqual(n("Gemini Carbon (High)"), "Gemini Carbon (High)")
         self.assertEqual(n("gemini-4-carbon-high"), "pro")
         self.assertEqual(n("gemini-4-hydrogen-low"), "flash")
         self.assertEqual(n("flash_lite"), "flash_lite")
@@ -147,7 +149,7 @@ class TestAgentFiles(unittest.TestCase):
                 fm = frontmatter(path)
                 self.assertEqual(fm["model"], row["agent_tier"], t)
                 self.assertEqual(fm["name"], t)
-        self.assertEqual(len(seen), 7)
+        self.assertEqual(len(seen), 9)
 
     def test_only_known_tools(self):
         known = {"read_file", "edit_file", "write_file", "run_command", "manage_task", "send_message", "search_web"}
@@ -156,7 +158,8 @@ class TestAgentFiles(unittest.TestCase):
             self.assertTrue(tools <= known, f"{path.name}: {tools - known}")
 
     def test_reviewers_are_read_only(self):
-        for name in ("agy-code-reviewer", "agy-security-reviewer", "agy-architect", "agy-read", "agy-lookup"):
+        for name in ("agy-code-reviewer", "agy-security-reviewer", "agy-architect",
+                     "agy-carbon-architect", "agy-read", "agy-lookup"):
             tools = set(frontmatter(ROOT / "agents" / f"{name}.md").get("tools") or [])
             self.assertFalse(tools & {"edit_file", "write_file"}, name)
         body = (ROOT / "agents" / "agy-code-reviewer.md").read_text()
@@ -261,6 +264,41 @@ class TestSubagentGuard(unittest.TestCase):
     def test_other_tools_ignored(self):
         _, out, _ = run_hook("guard_subagent.py", {"toolCall": {"name": "run_command", "args": {}}})
         self.assertIsNone(out)
+
+    def test_carbon_specialists_denied_without_reason(self):
+        for agent, expected_alt in (
+            ("agy-carbon-architect", "agy-architect"),
+            ("agy-carbon-engineer", "agy-exec"),
+        ):
+            for model in ("", "pro", "Gemini Carbon (High)"):
+                _, out, _ = self._call(agent, "Optimize the system architecture and hot path.", model=model)
+                self.assertEqual(out["decision"], "deny", (agent, model))
+                self.assertIn("AGY-REASON:", out["reason"])
+                self.assertIn(expected_alt, out["reason"])
+                self.assertIn("swarm -k code", out["reason"])
+
+    def test_carbon_specialists_allowed_with_reason_and_pinned(self):
+        for agent in ("agy-carbon-architect", "agy-carbon-engineer"):
+            for model in ("", "pro", "flash", "Gemini Carbon (High)"):
+                _, out, _ = self._call(
+                    agent,
+                    "AGY-REASON: difficult optimization patch where Neon High plateaued. Optimize hot loop.",
+                    model=model,
+                )
+                self.assertRouted(out, agent, "Gemini Carbon (High)")
+
+    def test_normal_prompts_never_auto_escalate_to_carbon(self):
+        _, arch_out, _ = self._call(
+            "self",
+            "Design the hardest multi-node system architecture and schema trade-offs for optimization.",
+        )
+        self.assertRouted(arch_out, "agy-architect", "pro")
+
+        _, exec_out, _ = self._call(
+            "self",
+            "Implement multi-file optimization patch and root cause fix for memory leak.",
+        )
+        self.assertRouted(exec_out, "agy-exec", "pro")
 
 
 class TestShellGuard(unittest.TestCase):

@@ -113,6 +113,8 @@ def canonical_worker_type(role: str, text: str = "", requested_type: str = "") -
     req = (requested_type or "").strip()
     if req in {
         "agy-architect",
+        "agy-carbon-architect",
+        "agy-carbon-engineer",
         "agy-exec",
         "agy-fast-coder",
         "agy-read",
@@ -121,6 +123,10 @@ def canonical_worker_type(role: str, text: str = "", requested_type: str = "") -
         "agy-security-reviewer",
     }:
         return req
+    if role == "carbon_architect":
+        return "agy-carbon-architect"
+    if role == "carbon_engineer":
+        return "agy-carbon-engineer"
     if role == "architect":
         return "agy-architect"
     if role == "execution":

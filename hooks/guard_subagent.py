@@ -40,6 +40,7 @@ from router_lib import (
 
 TARGET_TOOLS = {"invoke_subagent"}
 CHEAP_ROLES = {"read", "lookup"}
+CARBON_ROLES = {"carbon_architect", "carbon_engineer"}
 
 
 def emit(decision: str, reason: str, overwrite: dict | None = None) -> None:
@@ -93,9 +94,35 @@ def main() -> int:
             return 0
         role = "read"
 
-    # 2. Reviews run on the read-only reviewer agents (checked by keyword_role before execution).
+    # 2. Opt-in Carbon specialists: never allowed without explicit AGY-REASON:, always pinned to Gemini Carbon (High).
+    if role in CARBON_ROLES:
+        target_type = canonical_worker_type(role, text, subagent_type)
+        target_model = role_model(role, routing)
+        if not has_reason(text, routing):
+            alt = (
+                "`agy-architect` (or `agy-exec` / `swarm -k code` for code)"
+                if role == "carbon_architect"
+                else "`agy-exec` or `swarm -k code` (or `agy-architect` for design)"
+            )
+            emit(
+                "deny",
+                f"agy-harness: `{target_type}` spends the leader's Gemini Carbon quota. "
+                f"Use {alt}, or add `{token} <why>` to Prompt for complex architecture or optimization work.",
+            )
+            return 0
+        overwrite: dict = {"Model": target_model}
+        if subagent_type != target_type:
+            overwrite["TypeName"] = target_type
+        emit(
+            "allow",
+            f"agy-harness: explicit `{target_type}` override allowed with `{token}` (Model={target_model}).",
+            overwrite=overwrite,
+        )
+        return 0
 
-    # 3. Guard against forcing Neon/Carbon/pro on cheap read/lookup jobs without AGY-REASON:.
+    # 3. Reviews run on the read-only reviewer agents (checked by keyword_role before execution).
+
+    # 4. Guard against forcing Neon/Carbon/pro on cheap read/lookup jobs without AGY-REASON:.
     if role in CHEAP_ROLES and raw_model and is_expensive(raw_model, routing):
         if not has_reason(text, routing):
             target_type = canonical_worker_type(role, text, subagent_type)
