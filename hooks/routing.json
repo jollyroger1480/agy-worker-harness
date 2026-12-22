@@ -1,0 +1,144 @@
+{
+  "name": "agy-harness",
+  "version": "1.1.0",
+  "description": "Tier routing for Google Antigravity (agy). Leader = Gemini Carbon (High). Same lead-and-workers idea as claude-code-worker-harness.",
+  "reason_token": "AGY-REASON:",
+  "subagent_model_values": [
+    "inherit",
+    "flash",
+    "pro",
+    "flash_lite"
+  ],
+  "expensive_markers": [
+    "neon",
+    "carbon",
+    "pro",
+    "orchestrator",
+    "opus",
+    "sonnet"
+  ],
+  "passthrough_types": [
+    "image-generator",
+    "browser"
+  ],
+  "pools": {
+    "gemini": "All Gemini models (Carbon, Neon, Helium, Hydrogen) share one weekly pool with the Carbon leader (check with `agy usage`).",
+    "free": "swarm workers other than agy cost no agy quota."
+  },
+  "agy_workers": [
+    {
+      "role": "commander",
+      "where": "main",
+      "model": "Gemini Carbon (High)",
+      "model_id": "gemini-4-carbon-high",
+      "effort": "high",
+      "notes": "Leader: plans, judges, integrates, gives the final answer. Set as model in ~/.gemini/antigravity-cli/settings.json."
+    },
+    {
+      "role": "architect",
+      "subagent_types": [
+        "agy-architect",
+        "architect"
+      ],
+      "agent_tier": "pro",
+      "model": "Gemini Neon (XHigh)",
+      "model_id": "gemini-4-neon-xhigh",
+      "effort": "xhigh",
+      "notes": "Strongest non-leader model. Design, trade-offs, plan review. Read-only."
+    },
+    {
+      "role": "review",
+      "subagent_types": [
+        "agy-code-reviewer",
+        "agy-security-reviewer",
+        "code-reviewer",
+        "security-reviewer"
+      ],
+      "agent_tier": "pro",
+      "model": "Gemini Neon (High)",
+      "model_id": "gemini-4-neon-high",
+      "effort": "high",
+      "notes": "Read-only reviewer; checks every finding against the file. Security wording picks agy-security-reviewer."
+    },
+    {
+      "role": "execution",
+      "subagent_types": [
+        "agy-exec",
+        "exec",
+        "opus-worker"
+      ],
+      "agent_tier": "pro",
+      "model": "Gemini Neon (Medium)",
+      "model_id": "gemini-4-neon-medium",
+      "effort": "medium",
+      "notes": "Multi-file code, refactors, debugging, fixes with tests. Free lane first when swarm is set up."
+    },
+    {
+      "role": "fast_code",
+      "subagent_types": [
+        "agy-fast-coder",
+        "fast-coder"
+      ],
+      "agent_tier": "flash",
+      "model": "Gemini Hydrogen (Medium)",
+      "model_id": "gemini-4-hydrogen-medium",
+      "effort": "medium",
+      "notes": "Single-file edits, boilerplate, test stubs, parallel shards."
+    },
+    {
+      "role": "read",
+      "subagent_types": [
+        "agy-read",
+        "routine-worker",
+        "research"
+      ],
+      "agent_tier": "flash",
+      "model": "Gemini Hydrogen (Low)",
+      "model_id": "gemini-4-hydrogen-low",
+      "effort": "low",
+      "notes": "Read a document/log/codebase and report; keeps long reads out of the leader's context."
+    },
+    {
+      "role": "lookup",
+      "subagent_types": [
+        "agy-lookup",
+        "quick-worker"
+      ],
+      "agent_tier": "flash_lite",
+      "model": "flash_lite tier (lightest)",
+      "model_id": "gemini-4-hydrogen-low",
+      "effort": "low",
+      "notes": "Status, grep, find, where-is. model_id is the exact pin for agy -p calls; subagents use the flash_lite tier."
+    },
+    {
+      "role": "free_lane",
+      "subagent_types": [
+        "agy-free-lane",
+        "free-lane",
+        "lowtier"
+      ],
+      "tool": "swarm",
+      "notes": "Self-contained chores: not an agy sub-agent. Run them through swarm (if installed) or inline."
+    }
+  ],
+  "swarm": {
+    "bin": "swarm",
+    "bundled": "swarm/swarm.py",
+    "self_worker": "agy",
+    "block_self": true,
+    "why_block_self": "The agy worker in swarm spends the same Gemini quota as the Carbon leader, so from inside agy a swarm job should go to another worker. Set block_self to false to allow it.",
+    "same_as": "https://github.com/jollyroger1480/claude-code-worker-harness"
+  },
+  "shell_deny": [],
+  "_shell_deny_example": [
+    {
+      "pattern": "\\bsome-paid-cli\\b",
+      "reason": "paid route; use swarm or an agy sub-agent",
+      "override": "AGY_ALLOW_PAID=1"
+    }
+  ],
+  "context_delegate_tokens": 150000,
+  "context_warn_tokens": 200000,
+  "context_limit_tokens": 250000,
+  "auto_compact_env": "AGY_CLI_AUTO_COMPACT_OVERRIDE=250K"
+}
