@@ -300,6 +300,23 @@ class TestShellGuard(unittest.TestCase):
         self.assertFalse(self.denied("swarm --probe"))
         self.assertFalse(self.denied('AGY_SWARM_SELF=1 swarm -w agy "x"'))
 
+    def test_self_pool_check_never_probes_remote_hosts(self):
+        """The real swarm: a remote worker first in the lane is taken as up without an ssh probe
+        (a 5 s hook must not wait on ssh), so a remote worker ahead of agy lets the call through."""
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = {"workers": {
+                "r": {"host": "worker1", "bin": "x", "cost": "plan", "allowed": True, "argv_read": ["x"]},
+                "agy": {"bin": sys.executable, "cost": "plan", "allowed": True, "argv_read": ["agy"]}},
+                "lanes": {"review": ["r", "agy"], "ideas": ["agy"]}}
+            path = Path(tmp) / "swarm.json"
+            path.write_text(json.dumps(cfg))
+            env = {"AGY_SWARM_PY": str(ROOT / "swarm" / "swarm.py"), "SWARM_CONFIG": str(path),
+                   "SWARM_SSH": "/nonexistent/ssh-must-not-run", "SWARM_CACHE": str(Path(tmp) / "c")}
+            call = lambda c: run_hook("guard_shell.py", {"toolCall": {"name": "run_command",  # noqa: E731
+                                                                      "args": {"CommandLine": c}}}, env)[1]
+            self.assertIsNone(call('swarm -k review "check it"'))
+            self.assertEqual(call('swarm -k ideas "names"')["decision"], "deny")
+
     def test_self_pool_guard_can_be_turned_off(self):
         _, out, _ = run_hook("guard_shell.py",
                              {"toolCall": {"name": "run_command", "args": {"CommandLine": 'swarm -w agy "x"'}}},

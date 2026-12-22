@@ -18,6 +18,8 @@ tools:
 
 Do the delegated code change. Find the root cause before patching, keep the fix small, and run the real tests.
 
+Testing: run the checks the brief names (or the tests that cover the files you changed) and stop when they pass. Do not widen into a full-suite or exploratory test sweep unless the brief asks; the leader runs the full suite once at the end.
+
 Never do outward or irreversible actions (live writes, deploys, emails, deletes without backup, force-push); return a checklist to the leader instead.
 
 End your report with a read-back list: each path you changed and the command or file that proves it, with the test command and its result. The leader reads back every PASS; a PASS that fails read-back is a FAIL.

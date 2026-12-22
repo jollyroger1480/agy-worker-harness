@@ -127,7 +127,15 @@ def swarm_lands_on_self(segment: str, self_worker: str) -> str:
         if edit:
             lane = [n for n in lane if cfg["workers"].get(n, {}).get("argv_edit")]
         check = getattr(mod, "available", None)
-        first = next((n for n in lane if check is None or check(n, cfg)[0]), None)
+
+        def up(name: str) -> bool:
+            if check is None:
+                return True
+            try:  # no ssh probe of remote workers inside a 5 s hook
+                return check(name, cfg, probe_remote=False)[0]
+            except TypeError:  # an older swarm without probe_remote
+                return check(name, cfg)[0]
+        first = next((n for n in lane if up(n)), None)
     except Exception:
         return ""
     if first == self_worker:

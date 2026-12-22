@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PYTHONDONTWRITEBYTECODE=1
 
 echo "[1/5] Syntax check Python files..."
-for f in "$ROOT"/hooks/*.py "$ROOT"/tests/*.py "$ROOT"/swarm/swarm.py "$ROOT"/swarm/swarm-openai-chat "$ROOT"/bin/agy-check-models; do
+for f in "$ROOT"/hooks/*.py "$ROOT"/tests/*.py "$ROOT"/swarm/*.py "$ROOT"/swarm/swarm-openai-chat "$ROOT"/bin/agy-check-models; do
   python3 -I -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f"
 done
 
@@ -31,7 +31,7 @@ trap 'rm -rf "$TMP_HOME"' EXIT
 SWARM_CACHE="$TMP_HOME/swarm-cache" python3 -m unittest discover -s "$ROOT/tests" -p "test_swarm.py"
 
 echo "[5/5] install.sh (--dry-run, install, re-install, --uninstall) in an isolated HOME..."
-export HOME="$TMP_HOME" XDG_CONFIG_HOME="$TMP_HOME/.config" XDG_STATE_HOME="$TMP_HOME/.state"
+export HOME="$TMP_HOME" XDG_CONFIG_HOME="$TMP_HOME/.config" XDG_STATE_HOME="$TMP_HOME/.state" XDG_DATA_HOME="$TMP_HOME/.local/share"
 B="$TMP_HOME/.local/bin"
 P="$TMP_HOME/.gemini/config/plugins/agy-harness"
 mkdir -p "$P"
@@ -43,6 +43,9 @@ test "$(readlink -f "$P")" = "$ROOT"
 test "$(readlink -f "$B/swarm")" = "$ROOT/swarm/swarm.py"
 test "$(readlink -f "$B/swarm-openai-chat")" = "$ROOT/swarm/swarm-openai-chat"
 test -f "$XDG_CONFIG_HOME/swarm/swarm.json"
+for f in leaf_guard.py leaf_config.py wsl_ssh_proxy.py; do                    # setup-host files linked
+  test "$(readlink -f "$TMP_HOME/.local/share/swarm/$f")" = "$ROOT/swarm/$f"
+done
 ls "$XDG_STATE_HOME"/agy-harness/backups/*-install/agy-harness/plugin.json >/dev/null   # old copy parked, not deleted
 SWARM_CACHE="$TMP_HOME/swarm-cache" "$B/swarm" --dry-run -k ideas "hello" >/dev/null || true   # runs from the link
 rc=0; SWARM_DEPTH=1 SWARM_CACHE="$TMP_HOME/swarm-cache" "$B/swarm" --dry-run -k ideas "hello" >/dev/null 2>&1 || rc=$?
@@ -57,6 +60,7 @@ SWARM="$TMP_HOME/other/swarm.py" "$ROOT/install.sh" >/dev/null
 test "$(readlink -f "$B/swarm")" = "$TMP_HOME/other/swarm.py"
 "$ROOT/install.sh" --uninstall >/dev/null
 test ! -e "$P" && test ! -e "$B/swarm" && test ! -e "$B/swarm-openai-chat"
+test ! -e "$TMP_HOME/.local/share/swarm/leaf_guard.py"                       # leaf links removed
 test -f "$XDG_CONFIG_HOME/swarm/swarm.json"                                  # config kept on uninstall
 # --no-swarm installs only the plugin link; a user's own swarm file is never replaced.
 "$ROOT/install.sh" --no-swarm >/dev/null

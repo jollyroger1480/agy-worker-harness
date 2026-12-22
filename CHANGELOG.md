@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0 (2026-12-21): remote workers, setup-host, proxy forward, WSL helper
+
+- **Remote workers.** A worker with `"host"` (an ssh alias) runs over ssh. swarm uses `BatchMode=yes` and `ConnectTimeout=8`, runs the worker in `~/swarm-jobs/<job>` under a remote timeout with `nice` and `ionice`, and checks the bin once per run. An unreachable host or a missing bin falls through to the next worker.
+- **Shipping work.** A `-C` dir or an `--edit` job is copied there with rsync. Build junk, secret files and files over 50 MB are left out, and the result warns about any secret file it left out. An edit job's change comes back as a patch that is applied only if it applies cleanly. The remote copy is deleted afterwards.
+- **One level only, remotely.** The leaf env goes on the remote command line, and a remote worker's prompt starts with a leaf line, so a nested `swarm` there exits 3.
+- **`swarm --setup-host HOST [--dry-run]`.** Makes a host a leaf worker. It ships skills (with secret files and the `setup_host.skill_excludes` globs left out) and the standalone `leaf_guard.py` and `leaf_config.py`. Optional `rtk` and `tokensave` copies are tested on the host before they replace anything: a build that does not run there (for example `SIGILL`) is skipped and the old copy kept. Then it merges the guard, agy's skills entry, and any tool whose check runs into the host's Claude Code and agy configs. It never ships swarm, your config, router hooks or credentials.
+- **Optional proxy forward.** With the `headroom` block enabled, a worker that has `headroom_env` reaches a local proxy through `ssh -R` on a per-job port. The port is health-checked on the host and retried. If the proxy is down, the job runs direct. Off by default.
+- **`swarm/wsl_ssh_proxy.py`.** An ssh `ProxyCommand` that reaches a WSL distro through the Windows OpenSSH server (`sshd -i` per connection, banner check, short retry). The README has the ssh config and WSL1 notes.
+- **Example config.** Disabled templates `claude@worker1` and `agy@worker1`, plus `headroom` and `setup_host` blocks.
+- **Leaf guard.** `swarm/leaf_guard.py` is the standalone one-level guard for leaf machines. It reads agy's hook input and Claude Code's. `install.sh` links the swarm helpers into `${XDG_DATA_HOME:-~/.local/share}/swarm/`.
+- **Shell guard.** The self-pool check in `guard_shell.py` no longer probes remote hosts.
+- **Tests.** The swarm tests cover remote runs, `--setup-host` and the proxy forward with fake `ssh` and `rsync`, plus `leaf_config.py` and the WSL proxy. `run_all.sh` checks the helper links.
+
 ## 1.2.0 (2026-12-21): one level of delegation, Helium Low lookups, model check
 
 - **One level only.** Workers and sub-agents do their one job and report back to the leader; they never start more workers or sub-agents. If they are stuck or the job is bigger than the brief, they stop and say what they found and what they need. Inside an agy sub-agent (`conversationId` differs from `rootConversationId`) or a swarm job (`AGY_HARNESS_LEAF=1` or `SWARM_LEAF=1`), `guard_subagent.py` denies `invoke_subagent` and `guard_shell.py` denies commands that start a worker (`swarm`, `agy -p`, `claude -p` and similar). Text that only mentions them is allowed. Extra names go in `AGY_HARNESS_LEAF_WORKERS`.
