@@ -13,7 +13,7 @@
 #   swarm         -> ${AGY_BIN_DIR:-$HOME/.local/bin}/swarm (and swarm-openai-chat)
 #   swarm config  -> ${XDG_CONFIG_HOME:-$HOME/.config}/swarm/swarm.json, only if you have none
 #   leaf files    -> ${XDG_DATA_HOME:-$HOME/.local/share}/swarm/ (leaf_guard.py, leaf_config.py,
-#                    wsl_ssh_proxy.py: what `swarm --setup-host` ships, and the WSL ssh helper)
+#                    patch_collect.py, wsl_ssh_proxy.py: what `swarm --setup-host` ships, and the WSL ssh helper)
 # A swarm that is already in the bin dir (for example from claude-code-worker-harness) is
 # kept. A real file or folder in the plugin spot is moved to the backup folder first:
 #   ${AGY_BACKUP_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/agy-harness/backups}
@@ -124,7 +124,7 @@ fi
 if [[ ! -e "$BIN_DEST/swarm-openai-chat" || -L "$BIN_DEST/swarm-openai-chat" ]]; then
   link "$SRC_DIR/swarm/swarm-openai-chat" "$BIN_DEST/swarm-openai-chat"
 fi
-for f in leaf_guard.py leaf_config.py wsl_ssh_proxy.py; do
+for f in leaf_guard.py leaf_config.py patch_collect.py wsl_ssh_proxy.py; do
   if [[ ! -e "$SWARM_DATA/$f" || -L "$SWARM_DATA/$f" ]]; then
     run mkdir -p "$SWARM_DATA"
     link "$SRC_DIR/swarm/$f" "$SWARM_DATA/$f"

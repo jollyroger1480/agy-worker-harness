@@ -1,6 +1,6 @@
 {
   "name": "agy-harness",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Tier routing for Google Antigravity (agy). Leader = Gemini Carbon (High). Same lead-and-workers idea as claude-code-worker-harness.",
   "reason_token": "AGY-REASON:",
   "subagent_model_values": [

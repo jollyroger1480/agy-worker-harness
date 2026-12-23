@@ -43,7 +43,7 @@ test "$(readlink -f "$P")" = "$ROOT"
 test "$(readlink -f "$B/swarm")" = "$ROOT/swarm/swarm.py"
 test "$(readlink -f "$B/swarm-openai-chat")" = "$ROOT/swarm/swarm-openai-chat"
 test -f "$XDG_CONFIG_HOME/swarm/swarm.json"
-for f in leaf_guard.py leaf_config.py wsl_ssh_proxy.py; do                    # setup-host files linked
+for f in leaf_guard.py leaf_config.py patch_collect.py wsl_ssh_proxy.py; do                    # setup-host files linked
   test "$(readlink -f "$TMP_HOME/.local/share/swarm/$f")" = "$ROOT/swarm/$f"
 done
 ls "$XDG_STATE_HOME"/agy-harness/backups/*-install/agy-harness/plugin.json >/dev/null   # old copy parked, not deleted
